@@ -2416,6 +2416,15 @@ int camessage ( struct client *client )
             msg.m_postsize  = ntohl ( pLW[0] );
             msg.m_count     = ntohl ( pLW[1] );
             msgsize = msg.m_postsize + sizeof(*mp) + 2 * sizeof ( *pLW );
+            if ( msgsize < msg.m_postsize ) {
+                /* 32-bit unsigned overflow: a client-supplied m_postsize near
+                 * UINT_MAX would otherwise wrap msgsize to a small value that
+                 * passes the alignment/size checks below, while handlers still
+                 * see the full m_postsize (e.g. pName[m_postsize-1]='\0').
+                 * Saturate to a large 8-aligned sentinel so the "too large"
+                 * path rejects it instead. */
+                msgsize = 0xfffffff8u;
+            }
             pBody = ( void * ) ( pLW + 2 );
         }
         else {
